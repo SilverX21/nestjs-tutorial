@@ -1,26 +1,3 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
-
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
-
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
-
 ## Description
 
 [Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
@@ -31,19 +8,16 @@
 $ npm install
 ```
 
-## NestJS CLI
+## Update project packages
 
-This project includes the [Nest CLI](https://docs.nestjs.com/cli/overview) via `@nestjs/cli`. Run commands with `npx nest` (or `nest` if installed globally).
-
-### Create a new project
+Use ncu to help you check the packages that need updates, you can check it out [here](https://www.npmjs.com/package/npm-check-updates)
 
 ```bash
-$ nest new <project-name>
+$ npx npm-check-updates # checks for updates and prints them to the console
+  npx npm-check-updates -u # installs the updates
 ```
 
-Scaffolds a new NestJS application with TypeScript, testing, and linting configured.
-
-### Generate code
+### Generate code on NestJS
 
 Use `nest generate` (alias `nest g`) to scaffold files and wire them into the module system automatically.
 
@@ -97,6 +71,53 @@ $ nest --help                   # show all commands and options
 $ nest g --help                 # show all generate schematics and options
 ```
 
+## Route params vs query string vs request body
+
+|                  | Route params                                 | Query string                                                | Request body                        |
+| ---------------- | -------------------------------------------- | ----------------------------------------------------------- | ----------------------------------- |
+| Example          | `/users/:id` → `/users/42`                   | `/users?sort=asc`                                           | `POST /users` with JSON payload     |
+| NestJS decorator | `@Param('id')`                               | `@Query('sort')`                                            | `@Body()`                           |
+| Use for          | Identifying a specific resource              | Filtering, sorting, pagination, optional/toggleable options | Creating/updating a resource's data |
+| Recommended on   | `GET/PUT/DELETE/PATCH` for a single resource | `GET` (lists, search, filters)                              | `POST/PUT/PATCH`                    |
+
+Rule of thumb: params identify _which_ resource, query strings adjust _how_ you fetch it, and the body carries the _data_ being sent.
+
+## How decorators work in NestJS
+
+Decorators are functions that attach metadata to a class, method, or parameter at design time. Nest's DI container and request pipeline read that metadata at runtime to know how to instantiate providers, route requests, and extract data from the incoming request. You can also build your own with `createParamDecorator()` (parameter-level) or `SetMetadata()` (class/method-level, read back via `Reflector` in guards/interceptors).
+
+### Class-level decorators
+
+| Decorator | Usage |
+| --- | --- |
+| `@Module()` | Declares a module and its `imports`, `controllers`, `providers`, `exports` |
+| `@Controller('path')` | Declares a controller and its base route prefix |
+| `@Injectable()` | Marks a class as a provider that can be dependency-injected |
+
+### Method-level (route) decorators
+
+| Decorator | Usage |
+| --- | --- |
+| `@Get()` / `@Post()` / `@Put()` / `@Patch()` / `@Delete()` / `@Options()` / `@Head()` | Bind a handler to an HTTP method (+ optional path) |
+| `@All()` | Bind a handler to every HTTP method |
+| `@HttpCode()` | Override the default response status code |
+| `@Header()` | Set a custom response header |
+| `@Redirect()` | Redirect the response to a given URL |
+
+### Parameter decorators
+
+| Decorator | Extracts |
+| --- | --- |
+| `@Param(key?)` | Route params (`req.params`) |
+| `@Query(key?)` | Query string (`req.query`) |
+| `@Body(key?)` | Request body (`req.body`) |
+| `@Headers(key?)` | Request headers |
+| `@Req()` / `@Request()` | The raw request object |
+| `@Res()` / `@Response()` | The raw response object (opts you out of Nest's automatic response handling) |
+| `@Session()` | `req.session` |
+| `@Ip()` | Requester's IP address |
+| `@HostParam(key?)` | Dynamic sub-domain tokens from `@Controller({ host: ... })` |
+
 ## Compile and run the project
 
 ```bash
@@ -122,43 +143,3 @@ $ npm run test:e2e
 # test coverage
 $ npm run test:cov
 ```
-
-## Deployment
-
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
-
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
-
-```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
-```
-
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
-
-## Resources
-
-Check out a few resources that may come in handy when working with NestJS:
-
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
