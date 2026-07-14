@@ -1,4 +1,16 @@
-import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Post,
+  Put,
+  Query,
+} from '@nestjs/common';
+import { CreateUserDto } from './dto/create-user.dto';
+import { UpdateUserDto } from './dto/update-user.dto';
+import { UserService } from './user.service';
 
 //NestJS uses decorators to defined controllers and routes
 // @Get('all') GET for /user/all
@@ -11,33 +23,44 @@ import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
 // dynamic routes -> routes that have parameters on them
 // static routes -> routes that don't have parameters on them
 
-export const users = [
-  { id: 1, name: `John Cena` },
-  { id: 2, name: 'Jane Smith' },
-];
-
 @Controller('user') // this is the controller route ->
 export class UserController {
-  @Get()
-  getUsers(@Query('name') name: string) {
-    if (name) {
-      return users.filter((user) =>
-        user.name.toLowerCase().includes(name.toLowerCase()),
-      );
-    }
+  constructor(private readonly userService: UserService) {}
 
-    return users;
+  @Get()
+  getUsers(@Query('name') name: string): unknown {
+    return this.userService.findAllUsers(name);
   }
 
   //we can also pass params using the @Param decorator, which catches the dynamic route parameter that in this case is the id of the user
   @Get(':id')
-  getUserById(@Param('id') id: string) {
-    return users.find((user) => user.id === parseInt(id));
+  getUserById(@Param('id') id: string): unknown {
+    return this.userService.findOneUser(parseInt(id));
   }
 
   @Post()
-  createUser(@Body() user: any) {
-    users.push(user);
-    return users;
+  createUser(@Body() createUserDto: CreateUserDto): unknown {
+    return this.userService.createUser(createUserDto.name, createUserDto.email);
+  }
+
+  @Put(':id')
+  updateUser(
+    @Param('id') id: string,
+    @Body() updateUserDto: UpdateUserDto,
+  ): unknown {
+    if (!updateUserDto.name || !updateUserDto.email) {
+      return { message: 'Name and email are required' };
+    }
+
+    return this.userService.updateUser(
+      parseInt(id),
+      updateUserDto.name,
+      updateUserDto.email,
+    );
+  }
+
+  @Delete(':id')
+  deleteUser(@Param('id') id: string): unknown {
+    return this.userService.deleteUser(parseInt(id));
   }
 }

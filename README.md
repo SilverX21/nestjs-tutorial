@@ -1,6 +1,6 @@
 ## Description
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+NestJS tutorial by JavaScript MAstery. You can check it out [here](https://www.youtube.com/watch?v=Q6NpiIp-6WM)
 
 ## Project setup
 
@@ -88,35 +88,143 @@ Decorators are functions that attach metadata to a class, method, or parameter a
 
 ### Class-level decorators
 
-| Decorator | Usage |
-| --- | --- |
-| `@Module()` | Declares a module and its `imports`, `controllers`, `providers`, `exports` |
-| `@Controller('path')` | Declares a controller and its base route prefix |
-| `@Injectable()` | Marks a class as a provider that can be dependency-injected |
+| Decorator             | Usage                                                                      |
+| --------------------- | -------------------------------------------------------------------------- |
+| `@Module()`           | Declares a module and its `imports`, `controllers`, `providers`, `exports` |
+| `@Controller('path')` | Declares a controller and its base route prefix                            |
+| `@Injectable()`       | Marks a class as a provider that can be dependency-injected                |
 
 ### Method-level (route) decorators
 
-| Decorator | Usage |
-| --- | --- |
+| Decorator                                                                             | Usage                                              |
+| ------------------------------------------------------------------------------------- | -------------------------------------------------- |
 | `@Get()` / `@Post()` / `@Put()` / `@Patch()` / `@Delete()` / `@Options()` / `@Head()` | Bind a handler to an HTTP method (+ optional path) |
-| `@All()` | Bind a handler to every HTTP method |
-| `@HttpCode()` | Override the default response status code |
-| `@Header()` | Set a custom response header |
-| `@Redirect()` | Redirect the response to a given URL |
+| `@All()`                                                                              | Bind a handler to every HTTP method                |
+| `@HttpCode()`                                                                         | Override the default response status code          |
+| `@Header()`                                                                           | Set a custom response header                       |
+| `@Redirect()`                                                                         | Redirect the response to a given URL               |
 
 ### Parameter decorators
 
-| Decorator | Extracts |
-| --- | --- |
-| `@Param(key?)` | Route params (`req.params`) |
-| `@Query(key?)` | Query string (`req.query`) |
-| `@Body(key?)` | Request body (`req.body`) |
-| `@Headers(key?)` | Request headers |
-| `@Req()` / `@Request()` | The raw request object |
+| Decorator                | Extracts                                                                     |
+| ------------------------ | ---------------------------------------------------------------------------- |
+| `@Param(key?)`           | Route params (`req.params`)                                                  |
+| `@Query(key?)`           | Query string (`req.query`)                                                   |
+| `@Body(key?)`            | Request body (`req.body`)                                                    |
+| `@Headers(key?)`         | Request headers                                                              |
+| `@Req()` / `@Request()`  | The raw request object                                                       |
 | `@Res()` / `@Response()` | The raw response object (opts you out of Nest's automatic response handling) |
-| `@Session()` | `req.session` |
-| `@Ip()` | Requester's IP address |
-| `@HostParam(key?)` | Dynamic sub-domain tokens from `@Controller({ host: ... })` |
+| `@Session()`             | `req.session`                                                                |
+| `@Ip()`                  | Requester's IP address                                                       |
+| `@HostParam(key?)`       | Dynamic sub-domain tokens from `@Controller({ host: ... })`                  |
+
+## Exceptions, interceptors, and dependency injection
+
+### Exceptions
+
+Throw an HTTP exception when a request cannot be completed. Nest catches it and sends the matching status code and JSON response instead of a generic 500 error.
+
+```ts
+import { Controller, Get, NotFoundException, Param } from '@nestjs/common';
+
+@Controller('user')
+export class UserController {
+  @Get(':id')
+  getUser(@Param('id') id: string) {
+    const user = users.find((user) => user.id === Number(id));
+
+    if (!user) {
+      throw new NotFoundException(`User ${id} was not found`);
+    }
+
+    return user;
+  }
+}
+```
+
+For `GET /user/99`, Nest responds with `404` and a body such as `{ "statusCode": 404, "message": "User 99 was not found" }`. Common built-ins include `BadRequestException` (400), `UnauthorizedException` (401), and `ForbiddenException` (403).
+
+### Interceptors
+
+An interceptor runs before and after a route handler. Use one to log, transform a response, cache, or measure request time. This example adds a `requestedAt` field to every response from the controller where it is applied.
+
+For an HTTP request, the relevant order is:
+
+```text
+middleware → guards → interceptor (before next.handle()) → pipes → route handler
+          ← interceptor (RxJS operators after next.handle()) ← response
+```
+
+If the handler or a later step throws, Nest routes the error to an exception filter instead of the normal response path. Interceptors can be global, controller-scoped, or handler-scoped; the ones that apply to the matched route take part in this flow.
+
+```ts
+import {
+  CallHandler,
+  ExecutionContext,
+  Injectable,
+  NestInterceptor,
+} from '@nestjs/common';
+import { Observable, map } from 'rxjs';
+
+@Injectable()
+export class ResponseTimestampInterceptor implements NestInterceptor {
+  intercept(_: ExecutionContext, next: CallHandler): Observable<unknown> {
+    return next
+      .handle()
+      .pipe(map((data) => ({ data, requestedAt: new Date().toISOString() })));
+  }
+}
+```
+
+Apply it to one handler or a whole controller with `@UseInterceptors(ResponseTimestampInterceptor)`. Register it globally with `app.useGlobalInterceptors(new ResponseTimestampInterceptor())` in `main.ts`.
+
+### Dependency injection
+
+Dependency injection lets Nest create shared providers and pass them into classes that need them. Mark the provider with `@Injectable()`, register it in a module, then request it in the controller constructor.
+
+```ts
+// user.service.ts
+import { Injectable } from '@nestjs/common';
+
+@Injectable()
+export class UserService {
+  private readonly users = [
+    { id: 1, name: 'John Cena' },
+    { id: 2, name: 'Jane Smith' },
+  ];
+
+  findAll() {
+    return this.users;
+  }
+}
+
+// user.controller.ts
+import { Controller, Get } from '@nestjs/common';
+import { UserService } from './user.service';
+
+@Controller('user')
+export class UserController {
+  constructor(private readonly userService: UserService) {}
+
+  @Get()
+  getUsers() {
+    return this.userService.findAll();
+  }
+}
+
+// user.module.ts
+import { Module } from '@nestjs/common';
+import { UserController } from './user.controller';
+import { UserService } from './user.service';
+
+@Module({
+  controllers: [UserController],
+  providers: [UserService],
+})
+export class UserModule {}
+```
+
+Nest creates `UserService` and injects the same module-scoped instance into `UserController`; the controller stays focused on HTTP, while the service owns application logic.
 
 ## Compile and run the project
 
