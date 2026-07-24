@@ -82,6 +82,132 @@ $ nest g --help                 # show all generate schematics and options
 
 Rule of thumb: params identify _which_ resource, query strings adjust _how_ you fetch it, and the body carries the _data_ being sent.
 
+## Pipes
+
+Pipes run after guards and before a route handler. They either transform an incoming value into the type the handler expects or reject an invalid value with an HTTP error. A pipe can be applied to one parameter, a handler, a controller, or the whole application.
+
+### Built-in pipes
+
+Nest includes pipes for common conversions and checks, such as `ParseIntPipe`, `ParseBoolPipe`, `ParseUUIDPipe`, `ParseEnumPipe`, `ParseArrayPipe`, and `DefaultValuePipe`.
+
+```ts
+import {
+  Controller,
+  DefaultValuePipe,
+  Get,
+  Param,
+  ParseIntPipe,
+  Query,
+} from '@nestjs/common';
+
+@Controller('users')
+export class UserController {
+  @Get(':id')
+  findOne(@Param('id', ParseIntPipe) id: number) {
+    return { id };
+  }
+
+  @Get()
+  findAll(@Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number) {
+    return { page };
+  }
+}
+```
+
+`GET /users/42` passes the number `42` to `findOne`. `GET /users/not-a-number` is rejected with `400 Bad Request`. If `page` is omitted, `DefaultValuePipe` supplies `1` before `ParseIntPipe` converts it.
+
+### Custom pipe
+
+Implement `PipeTransform` when the built-in pipes do not cover the required transformation:
+
+```ts
+import { BadRequestException, Injectable, PipeTransform } from '@nestjs/common';
+
+@Injectable()
+export class TrimPipe implements PipeTransform<unknown, string> {
+  transform(value: unknown): string {
+    if (typeof value !== 'string') {
+      throw new BadRequestException('A text value is required');
+    }
+
+    return value.trim();
+  }
+}
+```
+
+Apply it directly to a parameter:
+
+```ts
+@Get('search')
+search(@Query('term', TrimPipe) term: string) {
+  return { term };
+}
+```
+
+### Validation and transformation with DTOs
+
+`class-validator` supplies decorators that describe validation rules. `class-transformer` converts plain request data into class instances and can convert or normalize individual properties. Nest's `ValidationPipe` connects both packages to the request pipeline.
+
+The packages are already included in this project. In a new Nest project, install them with:
+
+```bash
+$ npm install class-validator class-transformer
+```
+
+Create a DTO as a class, not an interface, because its decorators and type metadata must be available at runtime:
+
+```ts
+// create-user.dto.ts
+import { Transform, Type } from 'class-transformer';
+import { IsEmail, IsInt, IsString, Length, Min } from 'class-validator';
+
+export class CreateUserDto {
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @Length(2, 50)
+  name: string;
+
+  @IsEmail()
+  email: string;
+
+  @Type(() => Number)
+  @IsInt()
+  @Min(18)
+  age: number;
+}
+```
+
+Enable validation globally in `main.ts`:
+
+```ts
+import { ValidationPipe } from '@nestjs/common';
+
+async function bootstrap() {
+  const app = await NestFactory.create(AppModule);
+
+  app.useGlobalPipes(
+    new ValidationPipe({
+      transform: true,
+      whitelist: true,
+      forbidNonWhitelisted: true,
+    }),
+  );
+
+  await app.listen(process.env.PORT ?? 3000);
+}
+```
+
+Then type the request body with the DTO:
+
+```ts
+@Post()
+create(@Body() body: CreateUserDto) {
+  return body;
+}
+```
+
+For `{ "name": "  Ada  ", "email": "ada@example.com", "age": "36" }`, `@Transform` trims the name, `@Type(() => Number)` converts the age to `36`, and the validation decorators check every field. Invalid input receives `400 Bad Request`; undeclared properties are rejected because `forbidNonWhitelisted` is enabled.
+
 ## How decorators work in NestJS
 
 Decorators are functions that attach metadata to a class, method, or parameter at design time. Nest's DI container and request pipeline read that metadata at runtime to know how to instantiate providers, route requests, and extract data from the incoming request. You can also build your own with `createParamDecorator()` (parameter-level) or `SetMetadata()` (class/method-level, read back via `Reflector` in guards/interceptors).

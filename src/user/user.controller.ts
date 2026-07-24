@@ -4,6 +4,7 @@ import {
   Delete,
   Get,
   Param,
+  ParseIntPipe,
   Post,
   Put,
   Query,
@@ -34,8 +35,9 @@ export class UserController {
 
   //we can also pass params using the @Param decorator, which catches the dynamic route parameter that in this case is the id of the user
   @Get(':id')
-  getUserById(@Param('id') id: string): unknown {
-    return this.userService.findOneUser(parseInt(id));
+  getUserById(@Param('id', ParseIntPipe) id: number): unknown {
+    //we can use Pipes to validate and transform the incoming request parameters. In this case, we are using the ParseIntPipe to ensure that the id parameter is a valid integer. If the id is not a valid integer, NestJS will automatically return a 400 Bad Request response.
+    return this.userService.findOneUser(id);
   }
 
   @Post()
@@ -45,7 +47,7 @@ export class UserController {
 
   @Put(':id')
   updateUser(
-    @Param('id') id: string,
+    @Param('id', ParseIntPipe) id: number,
     @Body() updateUserDto: UpdateUserDto,
   ): unknown {
     if (!updateUserDto.name || !updateUserDto.email) {
@@ -53,14 +55,14 @@ export class UserController {
     }
 
     return this.userService.updateUser(
-      parseInt(id),
+      id,
       updateUserDto.name,
       updateUserDto.email,
     );
   }
 
   @Delete(':id')
-  deleteUser(@Param('id') id: string): unknown {
-    return this.userService.deleteUser(parseInt(id));
+  deleteUser(@Param('id', ParseIntPipe) id: number): unknown {
+    return this.userService.deleteUser(id);
   }
 }
