@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { CreateUserDto } from './dto/create-user.dto';
 import { UsersLogger } from './user.logger';
 
 interface User {
@@ -37,15 +38,12 @@ export class UserService {
     return user;
   }
 
-  createUser(name: string, email: string) {
-    this.usersLogger.log(
-      `[LOG] Creating user with name: ${name} and email: ${email}`,
-    );
+  createUser(dto: CreateUserDto) {
+    this.usersLogger.log(`[LOG] Creating user with name: ${dto.name}`);
 
     const newUser: User = {
       id: this.users.length + 1,
-      name,
-      email,
+      ...dto,
     };
 
     this.users.push(newUser);

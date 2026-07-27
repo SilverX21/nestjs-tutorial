@@ -8,7 +8,9 @@ import {
   Post,
   Put,
   Query,
+  UseGuards,
 } from '@nestjs/common';
+import { RoleGuard } from '../guards/role.guard';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UserService } from './user.service';
@@ -42,7 +44,7 @@ export class UserController {
 
   @Post()
   createUser(@Body() createUserDto: CreateUserDto): unknown {
-    return this.userService.createUser(createUserDto.name, createUserDto.email);
+    return this.userService.createUser(createUserDto);
   }
 
   @Put(':id')
@@ -62,6 +64,7 @@ export class UserController {
   }
 
   @Delete(':id')
+  @UseGuards(RoleGuard) // we can use guards to protect routes and restrict access to certain users. In this case, we are using the RoleGuard to restrict access to the deleteUser route to only users with the role of admin. If the user does not have the role of admin, the guard will throw an UnauthorizedException and return a 401 Unauthorized response.
   deleteUser(@Param('id', ParseIntPipe) id: number): unknown {
     return this.userService.deleteUser(id);
   }
